@@ -32,7 +32,7 @@ A handful of small pieces, each doing one thing.
   - `mcp/app.py` — MCP Streamable HTTP server (`/mcp`) exposing `ask_mossy` so Claude Desktop/Code can talk to Mossy like web chat. See `mossy/channels/mcp/README.md`.
   - `a2a/app.py` — A2A endpoint (`/a2a`) where other agents discover Mossy and ask it questions, read-only by default. See `mossy/channels/a2a/README.md`.
   - `teams/app.py` — Microsoft Teams Bot Framework endpoint (`POST /api/messages`), an optional install. See `mossy/channels/teams/README.md`.
-- **HITL** (`mossy/hitl/`) — a task can wait for a person's approval before it enters the queue. The request is stored in DuckDB, shown in a **medium**, and released by a duty once approved. The core ships no medium; a repo registers its own in repo-root `hitl/`. See [Human approval](#human-approval-hitl).
+- **HITL** (`mossy/hitl/`) — a task can wait for a person's approval before it enters the queue. The request is stored in DuckDB, shown in a **medium**, and released by a duty once approved. The core registers no medium; a repo does that in repo-root `hitl/`. See [Human approval](#human-approval-hitl).
 - **Autonomous follow-ups** — when a task finishes, `think_next` can chain a follow-up goal or run an idle housekeeping task. Disable with `PLATFORMER_DISABLE_AUTONOMOUS=1`.
 
 That's the whole platform. Everything else is a skill.
@@ -317,7 +317,16 @@ class Paper(Medium):
         ...
 ```
 
-The core ships no medium, so without one there is no tool and the duty does nothing. Requests live in `MOSSY_DUCKDB_PATH` (default `data/mossy.duckdb`) and survive a restart while pending. The queue is in memory: a task already released and not yet run is lost on a restart, like any queued task. The duty needs the sentinel loop, so `--no-duties` leaves requests unreviewed. Nothing delivers a decision to the conversation a request came from: the origin (channel and conversation) is stored with the request, and no channel can yet be asked to post to it.
+One medium comes with the core, unregistered: `FreshdeskPrivateNotes` (`mossy/hitl/freshdesk_private_notes.py`). The request is a private note on a Freshdesk ticket, and an agent decides by answering in that note's thread with a mention of Mossy's user and "yes" or "no". It needs `FRESHDESK_DOMAIN` and `FRESHDESK_API_KEY`, and a Freshdesk user for Mossy that nobody else works with. To use it, register it in `hitl/`; subclass it to change the words or the language:
+
+```python
+from mossy.hitl import register
+from mossy.hitl.freshdesk_private_notes import FreshdeskPrivateNotes
+
+register(FreshdeskPrivateNotes)
+```
+
+The core registers no medium, so without one there is no tool and the duty does nothing. Requests live in `MOSSY_DUCKDB_PATH` (default `data/mossy.duckdb`) and survive a restart while pending. The queue is in memory: a task already released and not yet run is lost on a restart, like any queued task. The duty needs the sentinel loop, so `--no-duties` leaves requests unreviewed. Nothing delivers a decision to the conversation a request came from: the origin (channel and conversation) is stored with the request, and no channel can yet be asked to post to it.
 
 ---
 
