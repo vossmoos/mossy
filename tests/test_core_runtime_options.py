@@ -59,7 +59,7 @@ def test_worker_receives_shell_only_when_not_excluded(monkeypatch, excluded, exp
     monkeypatch.setenv("PLATFORMER_WORKER_EXCLUDE_SKILLS", excluded)
     seen: dict = {}
 
-    async def fake_run(agent, goal, *, deps, capabilities):
+    async def fake_run(agent, goal, *, deps, capabilities, **_):
         seen["capabilities"] = list(capabilities)
         return MagicMock(output=None)
 

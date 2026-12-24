@@ -77,7 +77,7 @@ def test_a_queued_task_cannot_widen_a_callers_access(monkeypatch) -> None:
     runtime = Runtime(enable_duties=False)
     seen: dict = {}
 
-    async def fake_run(agent, goal, *, deps, capabilities):
+    async def fake_run(agent, goal, *, deps, capabilities, **_):
         seen.update(capabilities=list(capabilities), deps=deps)
         return MagicMock(output=None)
 
@@ -104,7 +104,7 @@ def test_trusted_tasks_keep_every_skill(monkeypatch) -> None:
     runtime = Runtime(enable_duties=False)
     seen: dict = {}
 
-    async def fake_run(agent, goal, *, deps, capabilities):
+    async def fake_run(agent, goal, *, deps, capabilities, **_):
         seen["capabilities"] = list(capabilities)
         return MagicMock(output=None)
 

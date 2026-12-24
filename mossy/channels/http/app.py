@@ -77,6 +77,8 @@ class RunBody(BaseModel):
     payload: str
     priority: int | None = None
     scheduled_for: datetime | None = None
+    # Optional limits for this task: requests, tool_calls, total_tokens (mossy/runtime/budget.py).
+    budget: dict[str, int] | None = None
 
 
 def create_app(
@@ -211,6 +213,7 @@ def create_app(
                 priority=body.priority,
                 scheduled_for=body.scheduled_for,
                 source="http",
+                raw={"budget": body.budget} if body.budget else {},
             )
         )
         return {
