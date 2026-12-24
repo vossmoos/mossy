@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from pydantic_ai import Agent
+from pydantic_ai.exceptions import UsageLimitExceeded
 from pydantic_ai_skills import SkillsCapability
 
 from mossy.capabilities.file_sharing import file_sharing_capability
@@ -31,6 +32,7 @@ from mossy.duties.base import EnqueueRequest
 from mossy.hitl.flow import HitlFlow
 from mossy.hitl.store import ApprovalRequest
 from mossy.runtime.agent_run import run_agent_with_utc
+from mossy.runtime.budget import BUDGET_CONTEXT_KEY, task_usage_limits, usage_summary
 from mossy.runtime.deps import RuntimeDeps
 from mossy.runtime.models import Envelope, Priority, Task, TaskStatus
 from mossy.runtime.queue import TaskQueue
@@ -439,12 +441,22 @@ class Runtime:
                     exclude_skills=worker_excluded_skills() | denied_skills(caller_ids)
                 ),
             ]
+            # None leaves Pydantic AI's own default in force (see mossy/runtime/budget.py).
             run = await run_agent_with_utc(
-                self.worker, task.goal, deps=deps, capabilities=capabilities
+                self.worker,
+                task.goal,
+                deps=deps,
+                capabilities=capabilities,
+                usage_limits=task_usage_limits(task),
             )
+            task.result = {**(task.result or {}), "usage": usage_summary(run)}
             if run.output is not None:
                 task.result = {**(task.result or {}), "model_output": run.output}
             task.status = TaskStatus.DONE
+        except UsageLimitExceeded as exc:
+            task.status = TaskStatus.FAILED
+            task.error = str(exc)
+            task.result = {**(task.result or {}), "error": str(exc), "budget_exceeded": True}
         except Exception as exc:  # noqa: BLE001
             task.status = TaskStatus.FAILED
             task.error = str(exc)
@@ -502,11 +514,13 @@ class Runtime:
             return
         data = task.result or {}
         if task.status == TaskStatus.DONE and data.get("follow_up_goal"):
-            # The model writes follow_up_context, so the caller comes from the parent task only.
+            # The model writes follow_up_context, so the caller and the budget come from the
+            # parent task only: a run cannot widen its own follow-up.
             child_context = dict(data.get("follow_up_context") or {})
-            child_context.pop("caller_ids", None)
-            if "caller_ids" in task.context:
-                child_context["caller_ids"] = task.context["caller_ids"]
+            for inherited in ("caller_ids", BUDGET_CONTEXT_KEY):
+                child_context.pop(inherited, None)
+                if inherited in task.context:
+                    child_context[inherited] = task.context[inherited]
             child = Task(
                 id=str(uuid.uuid4()),
                 goal=str(data["follow_up_goal"]),

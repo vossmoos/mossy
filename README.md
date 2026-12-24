@@ -324,6 +324,7 @@ The core ships no medium, so without one there is no tool and the duty does noth
 ## Running in production
 
 - **Parallel work.** `PLATFORMER_WORKER_CONCURRENCY` sets how many tasks run at once (default 1).
+- **A budget per task.** A queued task may carry `context["budget"]` with `requests`, `tool_calls` and `total_tokens`; `POST /run` takes the same object as `budget`. Fields it leaves out take `PLATFORMER_TASK_REQUEST_LIMIT`, `PLATFORMER_TASK_TOOL_CALLS_LIMIT` and `PLATFORMER_TASK_TOKEN_LIMIT`. A task that goes over fails with `result.budget_exceeded`; a finished task reports what it spent in `result.usage`. A follow-up inherits its parent's budget. Chat channels are unaffected.
 - **A narrower worker.** `PLATFORMER_WORKER_EXCLUDE_SKILLS=shell,filesystem` keeps those tools from the worker that runs queued tasks unattended. Chat channels are unaffected.
 - **Slow scripts.** `SKILL_SCRIPT_TIMEOUT_SECONDS` sets the limit for one script (default 90).
 - **Reproducible installs.** `pip install -c requirements.lock -r requirements.txt` installs the exact tested versions. After changing a requirement, regenerate the lock with `uv pip compile --universal requirements.txt requirements-teams.txt -o requirements.lock`.
